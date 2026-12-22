@@ -548,6 +548,48 @@ time.sleep(30)
 
 
 class PayloadTests(unittest.TestCase):
+    def test_codex_probe_uses_temporary_database_and_keeps_count_without_details(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            profile = root / "profile"
+            profile.mkdir()
+            (profile / "auth.json").touch(mode=0o600)
+            command = root / "codex"
+            command.write_text(
+                """#!/usr/bin/python3
+import json, os, sys
+from pathlib import Path
+
+home = Path(os.environ["CODEX_HOME"])
+database = Path(os.environ["CODEX_SQLITE_HOME"])
+marker = database / "initialized"
+if home == database:
+    marker.touch()
+    sys.exit(0)
+
+assert (home / "auth.json").is_file()
+assert marker.is_file()
+for line in sys.stdin:
+    request = json.loads(line)
+    if request["method"] == "account/rateLimits/read":
+        result = {"rateLimitResetCredits": {"availableCount": 2, "credits": None}}
+    elif request["method"] == "initialize":
+        result = {}
+    else:
+        continue
+    print(json.dumps({"id": request["id"], "result": result}), flush=True)
+""",
+                encoding="utf-8",
+            )
+            command.chmod(0o700)
+            account = collector.probe_profile(profile, command, False, time.monotonic() + 5)
+
+            self.assertTrue(account["ready"], account["error"])
+            self.assertEqual(account["resets"], [])
+            self.assertEqual(set(profile.iterdir()), {profile / "auth.json"})
+            sanitized = collector.sanitize_payload({"schemaVersion": 1, "accounts": [account]})
+            self.assertEqual(sanitized["accounts"][0]["availableResetCount"], 2)
+
     def test_payload_lists_and_text_are_bounded(self) -> None:
         account = {
             "id": "x" * 1000,

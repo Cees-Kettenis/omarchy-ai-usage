@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.1 - 2026-12-22
+
+### Fixed
+
+- Codex usage checks use temporary SQLite state so a session history backfill
+  cannot block the widget.
+- The reset panel distinguishes an unavailable reset status from zero available
+  credits and displays the count when Codex omits individual credit details.
+
 ## 1.1.0 - 2026-09-08
 
 ### Added

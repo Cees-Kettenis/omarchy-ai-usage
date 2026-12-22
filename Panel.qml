@@ -457,6 +457,8 @@ Panel {
           provider: cleanText(account.provider, "codex"),
           providerLabel: cleanText(account.providerLabel, "OpenAI"),
           ready: account.ready === true,
+          availableResetCount: Number.isSafeInteger(account.availableResetCount) && account.availableResetCount >= 0
+            ? account.availableResetCount : null,
           error: cleanText(account.error, ""),
           limits: cleanLimits,
           credits: credits,
@@ -596,10 +598,16 @@ Panel {
     return "OpenAI auto-refresh every " + refreshIntervalText()
   }
 
-  function resetSummary(value) {
-    var resets = value && Array.isArray(value.resets) ? value.resets : []
-    if (resets.length === 0) return "No reset available"
-    return resets.length + " reset" + (resets.length === 1 ? "" : "s") + " available"
+  function availableResetCount(value) {
+    if (!value || !value.ready) return null
+    if (value.availableResetCount !== null) return value.availableResetCount
+    return value.resets.length > 0 ? value.resets.length : null
+  }
+
+  function resetSummary(count) {
+    if (count === null) return "Reset status unavailable"
+    if (count === 0) return "No reset available"
+    return count + " reset" + (count === 1 ? "" : "s") + " available"
   }
 
   Component.onCompleted: {
@@ -1700,10 +1708,13 @@ Panel {
           }
 
           BorderSurface {
+            id: resetCreditCard
+            readonly property var resetCount: root.availableResetCount(root.account)
+            readonly property bool hasReset: resetCount > 0
             visible: !!root.account && String(root.account.provider || "codex") === "codex"
             width: parent.width
             implicitHeight: resetRow.implicitHeight + Style.space(18)
-            color: root.account && (root.account.resets || []).length > 0
+            color: hasReset
               ? root.alpha(Color.accent, 0.10)
               : root.alpha(root.foreground, 0.025)
             borderSpec: Border.flat(root.alpha(root.foreground, 0.10), 1)
@@ -1718,16 +1729,16 @@ Panel {
               spacing: Style.space(8)
 
               Text {
-                text: root.account && (root.account.resets || []).length > 0 ? "󰑓" : "󰅖"
-                color: root.account && (root.account.resets || []).length > 0 ? Color.accent : root.dim
+                text: resetCreditCard.hasReset ? "󰑓" : "󰅖"
+                color: resetCreditCard.hasReset ? Color.accent : root.dim
                 font.family: root.fontFamily
                 font.pixelSize: Style.font.icon
               }
 
               Text {
                 textFormat: Text.PlainText
-                text: root.resetSummary(root.account)
-                color: root.account && (root.account.resets || []).length > 0 ? root.foreground : root.dim
+                text: root.resetSummary(resetCreditCard.resetCount)
+                color: resetCreditCard.hasReset ? root.foreground : root.dim
                 font.family: root.fontFamily
                 font.pixelSize: Style.font.caption
               }

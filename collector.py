@@ -15,6 +15,7 @@ import signal
 import stat
 import subprocess
 import sys
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError, as_completed
 from datetime import datetime, timezone
@@ -23,7 +24,7 @@ from typing import Any
 
 
 SCHEMA_VERSION = 1
-PLUGIN_VERSION = "1.1.0"
+PLUGIN_VERSION = "1.1.1"
 PLUGIN_ID = "ai-usage"
 RPC_TIMEOUT_SECONDS = 12
 PROFILE_TIMEOUT_SECONDS = 30
@@ -558,6 +559,12 @@ def normalized_resets(raw: Any) -> list[dict[str, Any]]:
     return result
 
 
+def normalized_reset_count(raw: Any) -> int | None:
+    if type(raw) is int and 0 <= raw <= 2**53 - 1:
+        return raw
+    return None
+
+
 def profile_label(profile_home: Path, provider: str) -> str:
     fallback = "Claude" if provider == "claude" else "Codex"
     raw = profile_home.name
@@ -660,6 +667,30 @@ def _stop_active_processes(_signum: int, _frame: Any) -> None:
     raise SystemExit(128 + signal.SIGTERM)
 
 
+def initialize_probe_database(codex_command: Path, database_home: Path, deadline: float) -> None:
+    """Let Codex initialize SQLite without scanning the account's session history."""
+    env = runtime_environment(database_home, codex_command)
+    env["CODEX_SQLITE_HOME"] = str(database_home)
+    process = subprocess.Popen(
+        [str(codex_command), "app-server"],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        env=env,
+        cwd="/",
+        start_new_session=True,
+    )
+    _ACTIVE_PROCESSES.add(process)
+    try:
+        if process.wait(timeout=min(RPC_TIMEOUT_SECONDS, deadline - time.monotonic())) != 0:
+            raise OSError("Could not initialize the Codex usage database")
+    except subprocess.TimeoutExpired as exc:
+        raise TimeoutError("Codex usage database initialization timed out") from exc
+    finally:
+        terminate_process_group(process)
+        _ACTIVE_PROCESSES.discard(process)
+
+
 def probe_profile(
     profile_home: Path,
     codex_command: Path,
@@ -667,22 +698,29 @@ def probe_profile(
     refresh_deadline: float,
 ) -> dict[str, Any]:
     process: subprocess.Popen[bytes] | None = None
+    database_directory = None
     try:
         validate_profile(profile_home)
-        if time.monotonic() >= refresh_deadline:
+        started_at = time.monotonic()
+        if started_at >= refresh_deadline:
             raise TimeoutError("Refresh timed out")
+        deadline = min(refresh_deadline, started_at + PROFILE_TIMEOUT_SECONDS)
+        database_directory = tempfile.TemporaryDirectory(prefix="ai-usage-codex-", dir="/tmp")
+        initialize_probe_database(codex_command, Path(database_directory.name), deadline)
+        env = runtime_environment(profile_home, codex_command)
+        env["CODEX_SQLITE_HOME"] = database_directory.name
         process = subprocess.Popen(
             [str(codex_command), "app-server"],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
             bufsize=0,
-            env=runtime_environment(profile_home, codex_command),
+            env=env,
             cwd="/",
             start_new_session=True,
         )
         _ACTIVE_PROCESSES.add(process)
-        channel = RpcChannel(process, min(refresh_deadline, time.monotonic() + PROFILE_TIMEOUT_SECONDS))
+        channel = RpcChannel(process, deadline)
 
         initialized = channel.request(
             1,
@@ -714,6 +752,7 @@ def probe_profile(
                 limits.append(limit)
 
         profile_id = safe_text(profile_home.name, "Codex")
+        reset_credits = rate_result.get("rateLimitResetCredits")
         result = {
             "id": f"codex:{profile_id}",
             "provider": "codex",
@@ -723,7 +762,10 @@ def probe_profile(
             "error": usage_error,
             "limits": limits,
             "credits": normalized_credits(rate_limits.get("individualLimit")),
-            "resets": normalized_resets(rate_result.get("rateLimitResetCredits")),
+            "resets": normalized_resets(reset_credits),
+            "availableResetCount": normalized_reset_count(
+                reset_credits.get("availableCount") if isinstance(reset_credits, dict) else None
+            ),
         }
         if include_identity:
             account_response = channel.request(2, "account/read", {"refreshToken": False})
@@ -737,6 +779,8 @@ def probe_profile(
         if process is not None:
             terminate_process_group(process)
             _ACTIVE_PROCESSES.discard(process)
+        if database_directory is not None:
+            database_directory.cleanup()
 
 
 def _directory_has_marker(directory: int, marker: str) -> bool:
@@ -1231,6 +1275,7 @@ def sanitize_payload(raw: Any) -> dict[str, Any]:
             "limits": limits,
             "credits": normalized_credits(account.get("credits")),
             "resets": resets,
+            "availableResetCount": normalized_reset_count(account.get("availableResetCount")),
         }
         if isinstance(account.get("email"), str):
             sanitized["email"] = safe_text(account["email"])
@@ -1528,9 +1573,11 @@ def print_payload(payload: dict[str, Any], show_identity: bool = False) -> None:
                 limit = safe_text(credits["limit"])
                 print(f"│  {'':<16} {used} / {limit} used")
 
-        resets = account.get("resets") or []
-        if resets:
-            print(f"│  Reset available: {len(resets)}")
+        reset_count = account.get("availableResetCount")
+        if reset_count is None:
+            reset_count = len(account.get("resets") or [])
+        if account.get("ready") and reset_count:
+            print(f"│  Reset available: {reset_count}")
         print("╰───────────────────────────────────────────────────────────\n")
 
 

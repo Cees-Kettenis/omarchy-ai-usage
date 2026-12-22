@@ -51,7 +51,9 @@ writer. Hard-linked lock files are refused before changing permissions.
 The collector uses fixed CLI install locations rather than the inherited
 executable search path. It removes loader and Python injection variables from
 provider environments. Codex probes remove inherited OpenAI credential and
-endpoint overrides and Codex access tokens. Both providers drop inherited
+endpoint overrides and Codex access tokens. Each probe initializes its SQLite
+state in a private temporary directory and removes it after stopping its
+app-server. Both providers drop inherited
 `OPENAI_*`, `CODEX_*`, `ANTHROPIC_*`, and `CLAUDE_*` variables before the selected
 profile home is set. Provider commands start in `/`
 to avoid loading configuration from the desktop process's working directory.
