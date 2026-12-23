@@ -3,6 +3,7 @@ import QtQuick.Controls
 import Quickshell
 import Quickshell.Io
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 
 Panel {
@@ -10,11 +11,11 @@ Panel {
   moduleName: "ai-usage"
   ipcTarget: ""
 
-  readonly property color foreground: bar ? bar.foreground : Color.foreground
-  readonly property color urgent: bar ? bar.urgent : Color.urgent
+  readonly property color foreground: bar ? bar.foreground : Commons.Color.foreground
+  readonly property color urgent: bar ? bar.urgent : Commons.Color.urgent
   readonly property color dim: Qt.darker(foreground, 1.55)
-  readonly property color surface: Color.popups.background
-  readonly property color track: Style.selectedFillFor(foreground, Color.accent)
+  readonly property color surface: Commons.Color.popups.background
+  readonly property color track: Style.selectedFillFor(foreground, Commons.Color.accent)
   readonly property string fontFamily: bar ? bar.fontFamily : Style.font.family
   readonly property string home: Quickshell.env("HOME") || ""
   readonly property string collectorPath: Qt.resolvedUrl("collector.py").toString().replace(/^file:\/\//, "")
@@ -576,7 +577,7 @@ Panel {
   function remainingColor(remaining) {
     var value = Number(remaining || 0)
     if (value <= 10) return root.urgent
-    if (value <= 25) return Color.accent
+    if (value <= 25) return Commons.Color.accent
     return root.foreground
   }
 
@@ -919,7 +920,7 @@ Panel {
                   height: settingsColumn.controlHeight
                   placeholderText: "~/.codex-profiles"
                   foreground: root.foreground
-                  accent: Color.accent
+                  accent: Commons.Color.accent
                   font.family: root.fontFamily
                   font.pixelSize: Style.font.body
                   onTextChanged: root.draftCodexProfilesRoot = text
@@ -1007,7 +1008,7 @@ Panel {
                     value: root.draftRefreshMode
                     options: ["On hover/open", "Scheduled", "Both"]
                     foreground: root.foreground
-                    accent: Color.accent
+                    accent: Commons.Color.accent
                     fontFamily: root.fontFamily
                     onChanged: function(value) { root.draftRefreshMode = value }
                   }
@@ -1024,7 +1025,7 @@ Panel {
                     to: 60
                     stepSize: 1
                     foreground: root.foreground
-                    accent: Color.accent
+                    accent: Commons.Color.accent
                     fontFamily: root.fontFamily
                     onModified: function(value) { root.draftRefreshIntervalMin = value }
                   }
@@ -1041,7 +1042,7 @@ Panel {
                     to: 3600
                     stepSize: 30
                     foreground: root.foreground
-                    accent: Color.accent
+                    accent: Commons.Color.accent
                     fontFamily: root.fontFamily
                     onModified: function(value) { root.draftHoverCooldownSec = value }
                   }
@@ -1053,7 +1054,7 @@ Panel {
                 label: "Pause scheduled checks"
                 description: "Only affects OpenAI. Manual and hover refreshes still work."
                 foreground: root.foreground
-                accent: Color.accent
+                accent: Commons.Color.accent
                 fontFamily: root.fontFamily
                 checked: root.draftSleepModeEnabled
                 onClicked: root.draftSleepModeEnabled = !root.draftSleepModeEnabled
@@ -1072,7 +1073,7 @@ Panel {
                   maximumLength: 5
                   inputMethodHints: Qt.ImhFormattedNumbersOnly
                   foreground: root.foreground
-                  accent: Color.accent
+                  accent: Commons.Color.accent
                   font.family: root.fontFamily
                   font.pixelSize: Style.font.body
                   onAccepted: root.saveSettings()
@@ -1087,7 +1088,7 @@ Panel {
                   maximumLength: 5
                   inputMethodHints: Qt.ImhFormattedNumbersOnly
                   foreground: root.foreground
-                  accent: Color.accent
+                  accent: Commons.Color.accent
                   font.family: root.fontFamily
                   font.pixelSize: Style.font.body
                   onAccepted: root.saveSettings()
@@ -1132,7 +1133,7 @@ Panel {
                 value: root.draftClaudeProfileMode
                 options: ["Single account", "Multiple accounts"]
                 foreground: root.foreground
-                accent: Color.accent
+                accent: Commons.Color.accent
                 fontFamily: root.fontFamily
                 onChanged: function(value) { root.draftClaudeProfileMode = value }
               }
@@ -1148,7 +1149,7 @@ Panel {
                   height: settingsColumn.controlHeight
                   placeholderText: "~/.claude"
                   foreground: root.foreground
-                  accent: Color.accent
+                  accent: Commons.Color.accent
                   font.family: root.fontFamily
                   font.pixelSize: Style.font.body
                   onTextChanged: root.draftClaudeProfileRoot = text
@@ -1184,7 +1185,7 @@ Panel {
                   height: settingsColumn.controlHeight
                   placeholderText: "~/.claude-profiles"
                   foreground: root.foreground
-                  accent: Color.accent
+                  accent: Commons.Color.accent
                   font.family: root.fontFamily
                   font.pixelSize: Style.font.body
                   onTextChanged: root.draftClaudeProfilesRoot = text
@@ -1276,7 +1277,7 @@ Panel {
                 label: "Hide account details"
                 description: "Show profile names without email or subscription."
                 foreground: root.foreground
-                accent: Color.accent
+                accent: Commons.Color.accent
                 fontFamily: root.fontFamily
                 checked: root.draftPrivacyModeEnabled
                 onClicked: root.draftPrivacyModeEnabled = !root.draftPrivacyModeEnabled
@@ -1335,8 +1336,8 @@ Panel {
             visible: root.sleepModeActive && root.refreshOnSchedule
             width: parent.width
             implicitHeight: sleepModeRow.implicitHeight + Style.space(18)
-            color: root.alpha(Color.accent, 0.10)
-            borderSpec: Border.flat(root.alpha(Color.accent, 0.30), 1)
+            color: root.alpha(Commons.Color.accent, 0.10)
+            borderSpec: Border.flat(root.alpha(Commons.Color.accent, 0.30), 1)
             radius: Style.cornerRadius
 
             Row {
@@ -1350,7 +1351,7 @@ Panel {
               Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: "󰒲"
-                color: Color.accent
+                color: Commons.Color.accent
                 font.family: root.fontFamily
                 font.pixelSize: Style.font.icon
               }
@@ -1453,7 +1454,7 @@ Panel {
                     placeholderText: root.defaultProfileName(modelData)
                     maximumLength: 48
                     foreground: root.foreground
-                    accent: Color.accent
+                    accent: Commons.Color.accent
                     font.family: root.fontFamily
                     font.pixelSize: Style.font.body
                     onTextEdited: root.draftProfileName = text
@@ -1715,7 +1716,7 @@ Panel {
             width: parent.width
             implicitHeight: resetRow.implicitHeight + Style.space(18)
             color: hasReset
-              ? root.alpha(Color.accent, 0.10)
+              ? root.alpha(Commons.Color.accent, 0.10)
               : root.alpha(root.foreground, 0.025)
             borderSpec: Border.flat(root.alpha(root.foreground, 0.10), 1)
             radius: Style.cornerRadius
@@ -1730,7 +1731,7 @@ Panel {
 
               Text {
                 text: resetCreditCard.hasReset ? "󰑓" : "󰅖"
-                color: resetCreditCard.hasReset ? Color.accent : root.dim
+                color: resetCreditCard.hasReset ? Commons.Color.accent : root.dim
                 font.family: root.fontFamily
                 font.pixelSize: Style.font.icon
               }

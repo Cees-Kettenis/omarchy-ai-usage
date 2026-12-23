@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.2 - 2026-12-23
+
+### Fixed
+
+- Qualified Omarchy theme color references so they resolve correctly on
+  Omarchy 4.5 and 4.6+ with Qt 6.12.
+
 ## 1.1.1 - 2026-12-22
 
 ### Fixed
